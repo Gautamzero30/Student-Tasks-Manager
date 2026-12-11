@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from student_task_manager.storage import TaskStore, TaskStoreError
+
+
+def _positive_int(value: str) -> int:
+    try:
+        task_id = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer") from exc
+    if task_id < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return task_id
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    default_data_file = Path(
+        os.environ.get(
+            "STUDENT_TASKS_FILE",
+            str(Path.home() / ".student-task-manager" / "tasks.json"),
+        )
+    )
+    parser = argparse.ArgumentParser(
+        prog="student-task-manager",
+        description="Manage your student tasks from the command line.",
+    )
+    parser.add_argument(
+        "--data-file",
+        type=Path,
+        default=default_data_file,
+        help=f"JSON storage file (default: {default_data_file})",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    add_command = commands.add_parser("add", help="add a new task")
+    add_command.add_argument("title", help="task title")
+
+    commands.add_parser("view", aliases=["list"], help="view all tasks")
+
+    complete_command = commands.add_parser("complete", help="mark a task as complete")
+    complete_command.add_argument("task_id", type=_positive_int, help="task ID")
+
+    delete_command = commands.add_parser("delete", help="delete a task")
+    delete_command.add_argument("task_id", type=_positive_int, help="task ID")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    store = TaskStore(args.data_file)
+
+    try:
+        if args.command == "add":
+            task = store.add_task(args.title)
+            print(f"Added task #{task.id}: {task.title}")
+        elif args.command in {"view", "list"}:
+            tasks = store.list_tasks()
+            if not tasks:
+                print("No tasks found.")
+            else:
+                for task in tasks:
+                    status = "x" if task.completed else " "
+                    print(f"[{status}] #{task.id} {task.title}")
+        elif args.command == "complete":
+            task = store.complete_task(args.task_id)
+            print(f"Completed task #{task.id}: {task.title}")
+        elif args.command == "delete":
+            task = store.delete_task(args.task_id)
+            print(f"Deleted task #{task.id}: {task.title}")
+    except (TaskStoreError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0

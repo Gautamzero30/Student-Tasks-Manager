@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 from typing import Sequence
 
+from student_task_manager.csv_export import CsvExportError, export_tasks_csv
 from student_task_manager.models import PRIORITIES
 from student_task_manager.storage import TaskStore, TaskStoreError
 
@@ -82,6 +83,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("stats", help="show task progress and deadlines")
 
+    export_command = commands.add_parser("export", help="export tasks to a CSV file")
+    export_command.add_argument("path", type=Path, help="destination CSV file")
+
     complete_command = commands.add_parser("complete", help="mark a task as complete")
     complete_command.add_argument("task_id", type=_positive_int, help="task ID")
 
@@ -142,13 +146,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Overdue: {overdue}")
             print(f"Due today: {due_today}")
             print(f"Completion rate: {completion_rate}%")
+        elif args.command == "export":
+            task_count = export_tasks_csv(store.list_tasks(), args.path)
+            print(f"Exported {task_count} tasks to {args.path}")
         elif args.command == "complete":
             task = store.complete_task(args.task_id)
             print(f"Completed task #{task.id}: {task.title}")
         elif args.command == "delete":
             task = store.delete_task(args.task_id)
             print(f"Deleted task #{task.id}: {task.title}")
-    except (TaskStoreError, ValueError) as exc:
+    except (CsvExportError, TaskStoreError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

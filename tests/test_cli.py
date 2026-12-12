@@ -1,3 +1,4 @@
+import csv
 import json
 from datetime import date, timedelta
 
@@ -126,3 +127,32 @@ def test_cli_stats_handles_empty_task_list(tmp_path, capsys):
     assert main([*option, "stats"]) == 0
 
     assert "Completion rate: 0%" in capsys.readouterr().out
+
+
+def test_cli_exports_tasks_to_csv(tmp_path, capsys):
+    data_file = tmp_path / "tasks.json"
+    csv_file = tmp_path / "exports" / "tasks.csv"
+    option = ["--data-file", str(data_file)]
+    main([*option, "add", 'Read "The Hobbit", chapters 1-3', "--priority", "high"])
+    main([*option, "complete", "1"])
+    capsys.readouterr()
+
+    assert main([*option, "export", str(csv_file)]) == 0
+    assert f"Exported 1 tasks to {csv_file}" in capsys.readouterr().out
+
+    with csv_file.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert rows[0]["title"] == 'Read "The Hobbit", chapters 1-3'
+    assert rows[0]["completed"] == "True"
+    assert rows[0]["priority"] == "high"
+    assert rows[0]["due_date"] == ""
+
+
+def test_cli_reports_csv_export_errors(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    parent_file = tmp_path / "not-a-directory"
+    parent_file.write_text("file", encoding="utf-8")
+    destination = parent_file / "tasks.csv"
+
+    assert main([*option, "export", str(destination)]) == 1
+    assert f"cannot export tasks to {destination}" in capsys.readouterr().err

@@ -64,7 +64,21 @@ def _build_parser() -> argparse.ArgumentParser:
         help="task deadline in YYYY-MM-DD format",
     )
 
-    commands.add_parser("view", aliases=["list"], help="view all tasks")
+    view_command = commands.add_parser("view", aliases=["list"], help="view tasks")
+    view_command.add_argument(
+        "--status",
+        choices=("all", "open", "completed"),
+        default="all",
+        help="filter by completion status",
+    )
+    view_command.add_argument(
+        "--priority",
+        choices=PRIORITIES,
+        help="filter by priority",
+    )
+
+    search_command = commands.add_parser("search", help="find tasks by title")
+    search_command.add_argument("query", help="word or phrase to find")
 
     complete_command = commands.add_parser("complete", help="mark a task as complete")
     complete_command.add_argument("task_id", type=_positive_int, help="task ID")
@@ -86,8 +100,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             if task.due_date:
                 details += f", due {task.due_date}"
             print(f"Added task #{task.id}: {task.title}{details})")
-        elif args.command in {"view", "list"}:
+        elif args.command in {"view", "list", "search"}:
             tasks = store.list_tasks()
+            if args.command == "search":
+                query = args.query.casefold()
+                tasks = [task for task in tasks if query in task.title.casefold()]
+            else:
+                if args.status == "open":
+                    tasks = [task for task in tasks if not task.completed]
+                elif args.status == "completed":
+                    tasks = [task for task in tasks if task.completed]
+                if args.priority:
+                    tasks = [task for task in tasks if task.priority == args.priority]
             if not tasks:
                 print("No tasks found.")
             else:

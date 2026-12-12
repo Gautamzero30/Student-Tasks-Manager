@@ -61,3 +61,36 @@ def test_cli_rejects_malformed_due_date(tmp_path):
         )
 
     assert exc_info.value.code == 2
+
+
+def test_cli_filters_tasks_by_status_and_priority(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    main([*option, "add", "Finish report", "--priority", "high"])
+    main([*option, "add", "Read notes", "--priority", "low"])
+    main([*option, "complete", "1"])
+    capsys.readouterr()
+
+    assert main([*option, "view", "--status", "open", "--priority", "low"]) == 0
+    output = capsys.readouterr().out
+    assert "Read notes" in output
+    assert "Finish report" not in output
+
+    assert main([*option, "view", "--status", "completed"]) == 0
+    output = capsys.readouterr().out
+    assert "Finish report" in output
+    assert "Read notes" not in output
+
+
+def test_cli_search_is_case_insensitive(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    main([*option, "add", "Review Biology Notes"])
+    main([*option, "add", "Practice algebra"])
+    capsys.readouterr()
+
+    assert main([*option, "search", "biology"]) == 0
+    output = capsys.readouterr().out
+    assert "Review Biology Notes" in output
+    assert "Practice algebra" not in output
+
+    assert main([*option, "search", "chemistry"]) == 0
+    assert capsys.readouterr().out.strip() == "No tasks found."

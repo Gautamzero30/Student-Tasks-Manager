@@ -80,6 +80,8 @@ def _build_parser() -> argparse.ArgumentParser:
     search_command = commands.add_parser("search", help="find tasks by title")
     search_command.add_argument("query", help="word or phrase to find")
 
+    commands.add_parser("stats", help="show task progress and deadlines")
+
     complete_command = commands.add_parser("complete", help="mark a task as complete")
     complete_command.add_argument("task_id", type=_positive_int, help="task ID")
 
@@ -121,6 +123,25 @@ def main(argv: Sequence[str] | None = None) -> int:
                     if task.due_date:
                         details += f" | due {task.due_date}"
                     print(f"[{status}] #{task.id} {task.title}{details}")
+        elif args.command == "stats":
+            tasks = store.list_tasks()
+            today = date.today().isoformat()
+            completed = sum(task.completed for task in tasks)
+            open_tasks = len(tasks) - completed
+            overdue = sum(
+                not task.completed and task.due_date is not None and task.due_date < today
+                for task in tasks
+            )
+            due_today = sum(
+                not task.completed and task.due_date == today for task in tasks
+            )
+            completion_rate = round(completed / len(tasks) * 100) if tasks else 0
+            print(f"Tasks: {len(tasks)}")
+            print(f"Open: {open_tasks}")
+            print(f"Completed: {completed}")
+            print(f"Overdue: {overdue}")
+            print(f"Due today: {due_today}")
+            print(f"Completion rate: {completion_rate}%")
         elif args.command == "complete":
             task = store.complete_task(args.task_id)
             print(f"Completed task #{task.id}: {task.title}")

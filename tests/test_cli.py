@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -94,3 +95,34 @@ def test_cli_search_is_case_insensitive(tmp_path, capsys):
 
     assert main([*option, "search", "chemistry"]) == 0
     assert capsys.readouterr().out.strip() == "No tasks found."
+
+
+def test_cli_stats_counts_open_completed_and_deadlines(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    today = date.today().isoformat()
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+    main([*option, "add", "Overdue work", "--due-date", yesterday])
+    main([*option, "add", "Due today", "--due-date", today])
+    main([*option, "add", "Future work", "--due-date", tomorrow])
+    main([*option, "add", "Finished late", "--due-date", yesterday])
+    main([*option, "complete", "4"])
+    capsys.readouterr()
+
+    assert main([*option, "stats"]) == 0
+    output = capsys.readouterr().out
+    assert "Tasks: 4" in output
+    assert "Open: 3" in output
+    assert "Completed: 1" in output
+    assert "Overdue: 1" in output
+    assert "Due today: 1" in output
+    assert "Completion rate: 25%" in output
+
+
+def test_cli_stats_handles_empty_task_list(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+
+    assert main([*option, "stats"]) == 0
+
+    assert "Completion rate: 0%" in capsys.readouterr().out

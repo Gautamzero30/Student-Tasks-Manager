@@ -4,11 +4,11 @@ import json
 import os
 import tempfile
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
 
-from student_task_manager.models import Task
+from student_task_manager.models import PRIORITIES, Task
 
 
 class TaskStoreError(Exception):
@@ -26,10 +26,24 @@ class TaskStore:
     def list_tasks(self) -> list[Task]:
         return self._read()
 
-    def add_task(self, title: str) -> Task:
+    def add_task(
+        self,
+        title: str,
+        priority: str = "medium",
+        due_date: str | None = None,
+    ) -> Task:
         normalized_title = title.strip()
         if not normalized_title:
             raise ValueError("task title cannot be empty")
+        if priority not in PRIORITIES:
+            raise ValueError("task priority must be low, medium, or high")
+        if due_date is not None:
+            try:
+                parsed_due_date = date.fromisoformat(due_date)
+            except ValueError as exc:
+                raise ValueError("task due date must use YYYY-MM-DD format") from exc
+            if parsed_due_date.isoformat() != due_date:
+                raise ValueError("task due date must use YYYY-MM-DD format")
 
         tasks = self._read()
         task = Task(
@@ -37,6 +51,8 @@ class TaskStore:
             title=normalized_title,
             completed=False,
             created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
+            priority=priority,
+            due_date=due_date,
         )
         self._write([*tasks, task])
         return task

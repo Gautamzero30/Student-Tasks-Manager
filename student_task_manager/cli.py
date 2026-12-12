@@ -3,10 +3,22 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Sequence
 
+from student_task_manager.models import PRIORITIES
 from student_task_manager.storage import TaskStore, TaskStoreError
+
+
+def _iso_date(value: str) -> str:
+    try:
+        parsed_date = date.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must use YYYY-MM-DD format") from exc
+    if parsed_date.isoformat() != value:
+        raise argparse.ArgumentTypeError("must use YYYY-MM-DD format")
+    return value
 
 
 def _positive_int(value: str) -> int:
@@ -40,6 +52,17 @@ def _build_parser() -> argparse.ArgumentParser:
 
     add_command = commands.add_parser("add", help="add a new task")
     add_command.add_argument("title", help="task title")
+    add_command.add_argument(
+        "--priority",
+        choices=PRIORITIES,
+        default="medium",
+        help="task priority (default: medium)",
+    )
+    add_command.add_argument(
+        "--due-date",
+        type=_iso_date,
+        help="task deadline in YYYY-MM-DD format",
+    )
 
     commands.add_parser("view", aliases=["list"], help="view all tasks")
 
@@ -58,8 +81,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.command == "add":
-            task = store.add_task(args.title)
-            print(f"Added task #{task.id}: {task.title}")
+            task = store.add_task(args.title, args.priority, args.due_date)
+            details = f" ({task.priority} priority"
+            if task.due_date:
+                details += f", due {task.due_date}"
+            print(f"Added task #{task.id}: {task.title}{details})")
         elif args.command in {"view", "list"}:
             tasks = store.list_tasks()
             if not tasks:
@@ -67,7 +93,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 for task in tasks:
                     status = "x" if task.completed else " "
-                    print(f"[{status}] #{task.id} {task.title}")
+                    details = f" | {task.priority}"
+                    if task.due_date:
+                        details += f" | due {task.due_date}"
+                    print(f"[{status}] #{task.id} {task.title}{details}")
         elif args.command == "complete":
             task = store.complete_task(args.task_id)
             print(f"Completed task #{task.id}: {task.title}")

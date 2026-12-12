@@ -7,6 +7,7 @@ It uses Python's standard library and stores tasks locally in JSON.
 
 - Create tasks with a priority and optional deadline
 - Find tasks by title, completion status, or priority
+- Update task details or reopen completed work
 - Track open, completed, overdue, and due-today work
 - Mark tasks complete or remove them
 - Export tasks to CSV for spreadsheets and backups
@@ -48,6 +49,9 @@ python -m student_task_manager --data-file ./tasks.json add "Read chapter 4"
 | `view [--status all\|open\|completed] [--priority PRIORITY]` | List and filter tasks |
 | `search WORDS` | Find tasks by title, without case sensitivity |
 | `complete ID` | Mark a task complete |
+| `edit ID [--title TITLE] [--priority PRIORITY] [--due-date YYYY-MM-DD]` | Update task details |
+| `edit ID --clear-due-date` | Remove a task deadline |
+| `reopen ID` | Move a completed task back to open |
 | `delete ID` | Remove a task |
 | `stats` | Show completion, overdue, and due-today counts |
 | `export PATH.csv` | Write all tasks to a CSV file |

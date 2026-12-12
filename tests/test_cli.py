@@ -156,3 +156,46 @@ def test_cli_reports_csv_export_errors(tmp_path, capsys):
 
     assert main([*option, "export", str(destination)]) == 1
     assert f"cannot export tasks to {destination}" in capsys.readouterr().err
+
+
+def test_cli_edits_task_fields_and_clears_deadline(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    main([*option, "add", "Study history", "--due-date", "2026-12-20"])
+    capsys.readouterr()
+
+    assert main(
+        [
+            *option,
+            "edit",
+            "1",
+            "--title",
+            "Review history notes",
+            "--priority",
+            "high",
+            "--due-date",
+            "2026-12-25",
+        ]
+    ) == 0
+    assert "Updated task #1: Review history notes" in capsys.readouterr().out
+
+    assert main([*option, "edit", "1", "--clear-due-date"]) == 0
+    capsys.readouterr()
+    assert main([*option, "view"]) == 0
+    output = capsys.readouterr().out
+    assert "Review history notes | high" in output
+    assert "due 2026-12-25" not in output
+
+
+def test_cli_reopens_completed_task_and_requires_edit_options(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    main([*option, "add", "Finish lab"])
+    main([*option, "complete", "1"])
+    capsys.readouterr()
+
+    assert main([*option, "reopen", "1"]) == 0
+    assert "Reopened task #1: Finish lab" in capsys.readouterr().out
+    assert main([*option, "view", "--status", "open"]) == 0
+    assert "Finish lab" in capsys.readouterr().out
+
+    assert main([*option, "edit", "1"]) == 1
+    assert "provide at least one task field" in capsys.readouterr().err

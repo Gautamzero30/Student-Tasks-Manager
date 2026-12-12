@@ -19,6 +19,17 @@ class TaskNotFoundError(TaskStoreError):
     """Raised when a requested task ID does not exist."""
 
 
+def _validate_due_date(due_date: str | None) -> None:
+    if due_date is None:
+        return
+    try:
+        parsed_due_date = date.fromisoformat(due_date)
+    except ValueError as exc:
+        raise ValueError("task due date must use YYYY-MM-DD format") from exc
+    if parsed_due_date.isoformat() != due_date:
+        raise ValueError("task due date must use YYYY-MM-DD format")
+
+
 class TaskStore:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -37,13 +48,7 @@ class TaskStore:
             raise ValueError("task title cannot be empty")
         if priority not in PRIORITIES:
             raise ValueError("task priority must be low, medium, or high")
-        if due_date is not None:
-            try:
-                parsed_due_date = date.fromisoformat(due_date)
-            except ValueError as exc:
-                raise ValueError("task due date must use YYYY-MM-DD format") from exc
-            if parsed_due_date.isoformat() != due_date:
-                raise ValueError("task due date must use YYYY-MM-DD format")
+        _validate_due_date(due_date)
 
         tasks = self._read()
         task = Task(
@@ -57,13 +62,59 @@ class TaskStore:
         self._write([*tasks, task])
         return task
 
-    def complete_task(self, task_id: int) -> Task:
+    def update_task(
+        self,
+        task_id: int,
+        *,
+        title: str | None = None,
+        priority: str | None = None,
+        due_date: str | None = None,
+        clear_due_date: bool = False,
+    ) -> Task:
+        if title is not None:
+            title = title.strip()
+            if not title:
+                raise ValueError("task title cannot be empty")
+        if priority is not None and priority not in PRIORITIES:
+            raise ValueError("task priority must be low, medium, or high")
+        if clear_due_date and due_date is not None:
+            raise ValueError("choose a due date or clear it, not both")
+        _validate_due_date(due_date)
+        if title is None and priority is None and due_date is None and not clear_due_date:
+            raise ValueError("provide at least one task field to update")
+
         tasks = self._read()
         for index, task in enumerate(tasks):
             if task.id == task_id:
-                if task.completed:
+                updated_task = replace(
+                    task,
+                    title=title if title is not None else task.title,
+                    priority=priority if priority is not None else task.priority,
+                    due_date=(
+                        None
+                        if clear_due_date
+                        else due_date if due_date is not None else task.due_date
+                    ),
+                )
+                if updated_task != task:
+                    tasks[index] = updated_task
+                    self._write(tasks)
+                return updated_task
+        raise TaskNotFoundError(f"task with ID {task_id} was not found")
+
+    def complete_task(self, task_id: int) -> Task:
+        return self._set_task_completed(task_id, True)
+
+    def reopen_task(self, task_id: int) -> Task:
+        return self._set_task_completed(task_id, False)
+
+    def _set_task_completed(self, task_id: int, completed: bool) -> Task:
+        tasks = self._read()
+        for index, task in enumerate(tasks):
+            if task.id == task_id:
+                if task.completed == completed:
                     return task
-                updated_task = replace(task, completed=True)
+                updated_task = replace(task, completed=completed)
                 tasks[index] = updated_task
                 self._write(tasks)
                 return updated_task

@@ -86,8 +86,27 @@ def _build_parser() -> argparse.ArgumentParser:
     export_command = commands.add_parser("export", help="export tasks to a CSV file")
     export_command.add_argument("path", type=Path, help="destination CSV file")
 
+    edit_command = commands.add_parser("edit", help="change a task's details")
+    edit_command.add_argument("task_id", type=_positive_int, help="task ID")
+    edit_command.add_argument("--title", help="new task title")
+    edit_command.add_argument("--priority", choices=PRIORITIES, help="new priority")
+    due_date_options = edit_command.add_mutually_exclusive_group()
+    due_date_options.add_argument(
+        "--due-date",
+        type=_iso_date,
+        help="new deadline in YYYY-MM-DD format",
+    )
+    due_date_options.add_argument(
+        "--clear-due-date",
+        action="store_true",
+        help="remove the task deadline",
+    )
+
     complete_command = commands.add_parser("complete", help="mark a task as complete")
     complete_command.add_argument("task_id", type=_positive_int, help="task ID")
+
+    reopen_command = commands.add_parser("reopen", help="mark a completed task as open")
+    reopen_command.add_argument("task_id", type=_positive_int, help="task ID")
 
     delete_command = commands.add_parser("delete", help="delete a task")
     delete_command.add_argument("task_id", type=_positive_int, help="task ID")
@@ -149,9 +168,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "export":
             task_count = export_tasks_csv(store.list_tasks(), args.path)
             print(f"Exported {task_count} tasks to {args.path}")
+        elif args.command == "edit":
+            task = store.update_task(
+                args.task_id,
+                title=args.title,
+                priority=args.priority,
+                due_date=args.due_date,
+                clear_due_date=args.clear_due_date,
+            )
+            print(f"Updated task #{task.id}: {task.title}")
         elif args.command == "complete":
             task = store.complete_task(args.task_id)
             print(f"Completed task #{task.id}: {task.title}")
+        elif args.command == "reopen":
+            task = store.reopen_task(args.task_id)
+            print(f"Reopened task #{task.id}: {task.title}")
         elif args.command == "delete":
             task = store.delete_task(args.task_id)
             print(f"Deleted task #{task.id}: {task.title}")

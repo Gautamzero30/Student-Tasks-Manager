@@ -61,6 +61,72 @@ def test_invalid_task_metadata_is_rejected(tmp_path, priority, due_date, message
         )
 
 
+def test_update_task_changes_fields_without_resetting_completion(tmp_path):
+    store = TaskStore(tmp_path / "tasks.json")
+    original = store.add_task("Draft report", priority="low", due_date="2026-12-20")
+    store.complete_task(original.id)
+
+    updated = store.update_task(
+        original.id,
+        title="Submit final report",
+        priority="high",
+        due_date="2026-12-24",
+    )
+
+    assert updated.title == "Submit final report"
+    assert updated.priority == "high"
+    assert updated.due_date == "2026-12-24"
+    assert updated.completed is True
+    assert updated.created_at == original.created_at
+    assert TaskStore(store.path).list_tasks()[0] == updated
+
+
+def test_update_task_can_clear_deadline_and_reject_empty_changes(tmp_path):
+    store = TaskStore(tmp_path / "tasks.json")
+    task = store.add_task("Read notes", due_date="2026-12-20")
+
+    updated = store.update_task(task.id, clear_due_date=True)
+
+    assert updated.due_date is None
+    with pytest.raises(ValueError, match="at least one task field"):
+        store.update_task(task.id)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"title": "  "}, "title cannot be empty"),
+        ({"priority": "urgent"}, "priority must be low, medium, or high"),
+        ({"due_date": "2026-2-3"}, "due date must use YYYY-MM-DD format"),
+        (
+            {"due_date": "2026-12-20", "clear_due_date": True},
+            "choose a due date or clear it",
+        ),
+    ],
+)
+def test_update_task_rejects_invalid_changes(tmp_path, changes, message):
+    store = TaskStore(tmp_path / "tasks.json")
+    task = store.add_task("Study")
+
+    with pytest.raises(ValueError, match=message):
+        store.update_task(task.id, **changes)
+
+    assert store.list_tasks()[0].title == "Study"
+
+
+def test_reopen_task_is_idempotent_and_preserves_task_details(tmp_path):
+    store = TaskStore(tmp_path / "tasks.json")
+    task = store.add_task("Finish essay", priority="high")
+    store.complete_task(task.id)
+
+    reopened = store.reopen_task(task.id)
+    reopened_again = store.reopen_task(task.id)
+
+    assert reopened.completed is False
+    assert reopened.priority == "high"
+    assert reopened_again == reopened
+
+
 def test_empty_title_is_rejected_without_writing(tmp_path):
     path = tmp_path / "tasks.json"
     store = TaskStore(path)

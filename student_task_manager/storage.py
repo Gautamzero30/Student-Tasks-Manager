@@ -137,6 +137,23 @@ class TaskStore:
             self._write(remaining_tasks)
         return removed_count
 
+    def move_task(self, task_id: int, position: int) -> Task:
+        tasks = self._read()
+        for current_index, task in enumerate(tasks):
+            if task.id == task_id:
+                break
+        else:
+            raise TaskNotFoundError(f"task with ID {task_id} was not found")
+
+        if not 1 <= position <= len(tasks):
+            raise ValueError(f"position must be between 1 and {len(tasks)}")
+
+        target_index = position - 1
+        if current_index != target_index:
+            tasks.insert(target_index, tasks.pop(current_index))
+            self._write(tasks)
+        return task
+
     def _read(self) -> list[Task]:
         try:
             with self.path.open(encoding="utf-8") as file:

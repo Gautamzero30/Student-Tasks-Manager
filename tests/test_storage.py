@@ -193,3 +193,27 @@ def test_clear_completed_tasks_does_not_write_when_nothing_is_completed(tmp_path
     store.add_task("Read chapter 3")
 
     assert store.clear_completed_tasks() == 0
+
+
+def test_move_task_changes_order_and_persists(tmp_path):
+    path = tmp_path / "tasks.json"
+    store = TaskStore(path)
+    tasks = [
+        store.add_task("First task"),
+        store.add_task("Second task"),
+        store.add_task("Third task"),
+    ]
+
+    assert store.move_task(tasks[2].id, 1) == tasks[2]
+    assert [task.id for task in store.list_tasks()] == [3, 1, 2]
+    assert [task.id for task in TaskStore(path).list_tasks()] == [3, 1, 2]
+
+
+def test_move_task_rejects_position_outside_current_list(tmp_path):
+    store = TaskStore(tmp_path / "tasks.json")
+    task = store.add_task("Only task")
+
+    with pytest.raises(ValueError, match="between 1 and 1"):
+        store.move_task(task.id, 2)
+
+    assert store.list_tasks() == [task]

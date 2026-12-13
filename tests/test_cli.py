@@ -221,3 +221,24 @@ def test_cli_clear_completed_preserves_open_tasks(tmp_path, capsys):
 
     assert main([*option, "clear-completed"]) == 0
     assert capsys.readouterr().out.strip() == "Removed 0 completed tasks."
+
+
+def test_cli_moves_task_to_requested_position(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    main([*option, "add", "First task"])
+    main([*option, "add", "Second task"])
+    main([*option, "add", "Third task"])
+    capsys.readouterr()
+
+    assert main([*option, "move", "3", "1"]) == 0
+    assert capsys.readouterr().out.strip() == "Moved task #3 to position 1: Third task"
+
+    assert main([*option, "view"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "[ ] #3 Third task",
+        "[ ] #1 First task",
+        "[ ] #2 Second task",
+    ]
+
+    assert main([*option, "move", "3", "4"]) == 1
+    assert "position must be between 1 and 3" in capsys.readouterr().err

@@ -111,6 +111,10 @@ def _build_parser() -> argparse.ArgumentParser:
     delete_command = commands.add_parser("delete", help="delete a task")
     delete_command.add_argument("task_id", type=_positive_int, help="task ID")
     commands.add_parser("clear-completed", help="remove all completed tasks")
+
+    move_command = commands.add_parser("move", help="change a task's position")
+    move_command.add_argument("task_id", type=_positive_int, help="task ID")
+    move_command.add_argument("position", type=_positive_int, help="new 1-based position")
     return parser
 
 
@@ -194,6 +198,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             removed_count = store.clear_completed_tasks()
             task_label = "task" if removed_count == 1 else "tasks"
             print(f"Removed {removed_count} completed {task_label}.")
+        elif args.command == "move":
+            task = store.move_task(args.task_id, args.position)
+            print(f"Moved task #{task.id} to position {args.position}: {task.title}")
     except (CsvExportError, TaskStoreError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

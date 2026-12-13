@@ -128,7 +128,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command in {"view", "list", "search"}:
             tasks = store.list_tasks()
             if args.command == "search":
-                query = args.query.casefold()
+                query = args.query.strip()
+                if not query:
+                    raise ValueError("search query cannot be empty")
+                query = query.casefold()
                 tasks = [task for task in tasks if query in task.title.casefold()]
             else:
                 if args.status == "open":

@@ -199,3 +199,9 @@ def test_cli_reopens_completed_task_and_requires_edit_options(tmp_path, capsys):
 
     assert main([*option, "edit", "1"]) == 1
     assert "provide at least one task field" in capsys.readouterr().err
+
+
+def test_cli_search_rejects_empty_query(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    assert main([*option, "search", "   "]) == 1
+    assert "search query cannot be empty" in capsys.readouterr().err

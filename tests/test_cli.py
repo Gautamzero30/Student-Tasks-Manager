@@ -205,3 +205,19 @@ def test_cli_search_rejects_empty_query(tmp_path, capsys):
     option = ["--data-file", str(tmp_path / "tasks.json")]
     assert main([*option, "search", "   "]) == 1
     assert "search query cannot be empty" in capsys.readouterr().err
+
+
+def test_cli_clear_completed_preserves_open_tasks(tmp_path, capsys):
+    option = ["--data-file", str(tmp_path / "tasks.json")]
+    main([*option, "add", "Finish project"])
+    main([*option, "add", "Read chapter 4"])
+    main([*option, "complete", "1"])
+    capsys.readouterr()
+
+    assert main([*option, "clear-completed"]) == 0
+    assert capsys.readouterr().out.strip() == "Removed 1 completed task."
+    assert main([*option, "view"]) == 0
+    assert capsys.readouterr().out.strip() == "[ ] #2 Read chapter 4"
+
+    assert main([*option, "clear-completed"]) == 0
+    assert capsys.readouterr().out.strip() == "Removed 0 completed tasks."

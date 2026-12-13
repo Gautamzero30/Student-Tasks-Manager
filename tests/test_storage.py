@@ -173,3 +173,23 @@ def test_invalid_utf8_storage_is_reported(tmp_path):
 
     with pytest.raises(TaskStoreError, match="not valid UTF-8"):
         TaskStore(path).list_tasks()
+
+
+def test_clear_completed_tasks_keeps_open_tasks_and_persists(tmp_path):
+    path = tmp_path / "tasks.json"
+    store = TaskStore(path)
+    completed = store.add_task("Finish essay")
+    open_task = store.add_task("Read chapter 2")
+    store.complete_task(completed.id)
+
+    assert store.clear_completed_tasks() == 1
+    assert store.list_tasks() == [open_task]
+    assert json.loads(path.read_text(encoding="utf-8"))[0]["id"] == open_task.id
+
+
+def test_clear_completed_tasks_does_not_write_when_nothing_is_completed(tmp_path):
+    path = tmp_path / "tasks.json"
+    store = TaskStore(path)
+    store.add_task("Read chapter 3")
+
+    assert store.clear_completed_tasks() == 0

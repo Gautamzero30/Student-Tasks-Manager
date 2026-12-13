@@ -129,6 +129,14 @@ class TaskStore:
                 return deleted_task
         raise TaskNotFoundError(f"task with ID {task_id} was not found")
 
+    def clear_completed_tasks(self) -> int:
+        tasks = self._read()
+        remaining_tasks = [task for task in tasks if not task.completed]
+        removed_count = len(tasks) - len(remaining_tasks)
+        if removed_count:
+            self._write(remaining_tasks)
+        return removed_count
+
     def _read(self) -> list[Task]:
         try:
             with self.path.open(encoding="utf-8") as file:
